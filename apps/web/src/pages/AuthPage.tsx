@@ -1,7 +1,7 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "../lib/api.js";
-import { Button, Logo } from "../components/ui.js";
+import { Button, CopyButton, Input, Wordmark } from "../components/ui.js";
 
 const MIN_PASSWORD_LENGTH = 12;
 
@@ -49,124 +49,149 @@ export default function AuthPage({ setupRequired }: { setupRequired: boolean }) 
     submit.error instanceof ApiError ? submit.error.message : submit.error ? "Something went wrong." : null;
   const error = localError ?? serverError;
 
-  return (
-    <div className="relative flex min-h-screen items-center justify-center px-6 py-12">
-      {/* A soft wash of the brand colour behind the card. The sign-in page was
-          a form floating in a flat void, which reads as unfinished rather than
-          minimal. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-[420px] bg-gradient-to-b from-accent/10 to-transparent"
-      />
+  // Plain HTTP to anything but this machine: the password is about to cross
+  // the network in the clear, and the person typing it should know.
+  const insecure =
+    typeof window !== "undefined" &&
+    window.location.protocol === "http:" &&
+    !["localhost", "127.0.0.1", "[::1]"].includes(window.location.hostname);
 
-      <div className="relative w-full max-w-sm">
-        <div className="mb-8 flex flex-col items-center text-center">
-          <Logo size={64} />
-          <h1 className="mt-4 text-xl font-semibold tracking-tight">
-            just<span className="text-accent">postgres</span>
+  return (
+    <div className="flex min-h-screen flex-col lg:flex-row">
+      <section className="flex flex-col border-b border-border bg-surface-overlay px-6 py-8 sm:px-12 lg:w-1/2 lg:border-r lg:border-b-0 lg:px-16 lg:py-14">
+        <Wordmark size={30} />
+
+        <div className="mt-10 max-w-md lg:my-auto">
+          <h1 className="text-3xl font-semibold leading-[1.1] tracking-[-0.03em] sm:text-[40px]">
+            Real Postgres, on a server you own.
           </h1>
-          <p className="mt-2 text-sm leading-relaxed text-content-muted">
+          <p className="mt-4 text-[15px] leading-relaxed text-content-muted">
             {setupRequired
-              ? "Create the administrator account for this instance."
-              : "Sign in to continue."}
+              ? "Every project is its own database, with backups, point-in-time recovery, branches and a REST API. Claim this instance once, with the token it printed when it started."
+              : "Every project is its own database, with backups, point-in-time recovery, branches and a REST API. Your data never leaves this machine."}
           </p>
+
+          {setupRequired ? (
+            <ol className="mt-9 space-y-4">
+              <Step n={1} title="Open a shell on the server">
+                Not the container terminal in your hosting panel: that one has no <span className="mono">docker</span>.
+              </Step>
+              <Step n={2} title="Print the setup token">
+                <div className="mt-2 flex items-center gap-2 rounded-[10px] border border-border bg-surface px-3 py-2">
+                  <code className="mono min-w-0 flex-1 truncate text-xs text-content">{TOKEN_COMMAND}</code>
+                  <CopyButton value={TOKEN_COMMAND} />
+                </div>
+              </Step>
+              <Step n={3} title="Paste it here and choose a password" />
+            </ol>
+          ) : null}
         </div>
 
-        <form
-          onSubmit={onSubmit}
-          className="rounded-xl border border-border bg-surface-raised p-6 shadow-raised"
-        >
+        <p className="mt-10 hidden text-xs text-content-subtle lg:block">
+          {setupRequired ? "This instance has no administrator yet." : "Self-hosted · open source"}
+        </p>
+      </section>
+
+      <section className="flex flex-1 items-center justify-center px-6 py-12 sm:px-12">
+        <form onSubmit={onSubmit} className="w-full max-w-sm space-y-4">
+          <div className="mb-2">
+            <h2 className="text-[22px] font-semibold tracking-[-0.02em]">
+              {setupRequired ? "Create the administrator" : "Sign in"}
+            </h2>
+            <p className="mt-1.5 text-sm text-content-muted">
+              {setupRequired
+                ? "There is no password reset — this account is the only way in."
+                : "Use the administrator account for this instance."}
+            </p>
+          </div>
+
           {setupRequired ? (
-            <label className="mb-4 block">
-              <span className="mb-1.5 block text-xs font-medium text-content-muted">
-                Setup token
-              </span>
-              <input
-                required
-                autoFocus
-                value={setupToken}
-                onChange={(e) => setSetupToken(e.target.value)}
-                placeholder="jp_setup_…"
-                className="mono w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm transition-colors placeholder:text-content-subtle hover:border-content-subtle focus:border-accent"
-              />
-              <span className="mt-1.5 block text-xs text-content-subtle">
-                Printed to the control plane's log when it started. Find it with{" "}
-                <span className="mono">
-                  docker logs $(docker ps -qf name=control-plane) 2&gt;&amp;1 | grep jp_setup
-                </span>{" "}
-                on the server. It
-                proves you are the operator rather than the first stranger to find this page.
-              </span>
-            </label>
+            <Input
+              label="Setup token"
+              required
+              autoFocus
+              value={setupToken}
+              onChange={(e) => setSetupToken(e.target.value)}
+              placeholder="jp_setup_…"
+              className="mono"
+            />
           ) : null}
 
-          <label className="mb-4 block">
-            <span className="mb-1.5 block text-xs font-medium text-content-muted">Email</span>
-            <input
-              type="email"
-              required
-              autoFocus={!setupRequired}
-              autoComplete="username"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm transition-colors hover:border-content-subtle focus:border-accent"
-            />
-          </label>
+          <Input
+            label="Email"
+            type="email"
+            required
+            autoFocus={!setupRequired}
+            autoComplete="username"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com"
+          />
 
-          <label className="block">
-            <span className="mb-1.5 block text-xs font-medium text-content-muted">Password</span>
-            <input
-              type="password"
-              required
-              autoComplete={setupRequired ? "new-password" : "current-password"}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm transition-colors hover:border-content-subtle focus:border-accent"
-            />
-          </label>
+          <Input
+            label="Password"
+            type="password"
+            required
+            autoComplete={setupRequired ? "new-password" : "current-password"}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder={setupRequired ? `At least ${MIN_PASSWORD_LENGTH} characters` : undefined}
+          />
 
           {setupRequired ? (
-            <label className="mt-4 block">
-              <span className="mb-1.5 block text-xs font-medium text-content-muted">
-                Confirm password
-              </span>
-              <input
-                type="password"
-                required
-                autoComplete="new-password"
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                className="w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm transition-colors hover:border-content-subtle focus:border-accent"
-              />
-              <span className="mt-1.5 block text-xs text-content-subtle">
-                At least {MIN_PASSWORD_LENGTH} characters. There is no password reset — this
-                account is the only way in.
-              </span>
-            </label>
+            <Input
+              label="Confirm password"
+              type="password"
+              required
+              autoComplete="new-password"
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+            />
           ) : null}
 
           {error ? (
             <p
               role="alert"
-              className="mt-4 rounded-lg border border-danger/25 bg-danger/10 px-3 py-2 text-xs leading-relaxed text-danger"
+              className="rounded-[10px] bg-danger/10 px-3 py-2.5 text-[13px] leading-relaxed text-danger"
             >
               {error}
             </p>
           ) : null}
 
-          <div className="mt-6">
-            <Button type="submit" loading={submit.isPending} className="w-full">
-              {submit.isPending ? "Working…" : setupRequired ? "Create account" : "Sign in"}
-            </Button>
-          </div>
-        </form>
+          <Button type="submit" loading={submit.isPending} className="h-11! w-full text-[15px]">
+            {submit.isPending ? "Working…" : setupRequired ? "Claim this instance" : "Sign in"}
+          </Button>
 
-        <p className="mt-6 text-center text-xs leading-relaxed text-content-subtle">
-          {setupRequired
-            ? "This instance has no administrator yet."
-            : "Self-hosted. Your databases never leave this machine."}
-        </p>
-      </div>
+          {insecure ? (
+            <div className="flex gap-2.5 rounded-[10px] bg-warn/8 px-3.5 py-3 text-[13px] leading-relaxed text-warn">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" className="mt-0.5 shrink-0" aria-hidden>
+                <path d="M12 3 2 20h20L12 3z" />
+                <path d="M12 10v4M12 17h.01" />
+              </svg>
+              <span>
+                This page is on plain HTTP, so your password crosses the network unencrypted. Put HTTPS in
+                front before signing in from another network.
+              </span>
+            </div>
+          ) : null}
+        </form>
+      </section>
     </div>
+  );
+}
+
+const TOKEN_COMMAND = "docker logs $(docker ps -qf name=control-plane) 2>&1 | grep jp_setup";
+
+function Step({ n, title, children }: { n: number; title: string; children?: ReactNode }) {
+  return (
+    <li className="flex gap-3.5">
+      <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-control text-xs font-semibold text-accent">
+        {n}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="text-sm font-medium">{title}</div>
+        {children ? <div className="mt-0.5 text-[13px] leading-relaxed text-content-subtle">{children}</div> : null}
+      </div>
+    </li>
   );
 }

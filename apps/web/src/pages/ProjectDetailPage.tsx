@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import type { ConnectionEndpoint, ProjectAction } from "@justpostgres/shared";
 import { api, ApiError } from "../lib/api.js";
-import { Button, Card, CopyButton, Loading, Modal, ProgressBar, formatBytes, relativeTime } from "../components/ui.js";
+import { Button, Card, CopyButton, FIELD, Loading, Modal, ProgressBar, relativeTime } from "../components/ui.js";
 import ProjectMetricsCard from "../components/ProjectMetricsCard.js";
 
 function DeleteModal({
@@ -23,7 +23,7 @@ function DeleteModal({
   return (
     <Modal
       title="Delete project"
-      description="The container, the volume and every byte in this database are removed. There is no backup to restore from — backups arrive in M4."
+      description="The container, its volumes and every byte in this database are removed, along with its local backups. This cannot be undone."
       onClose={onClose}
     >
       <label className="block">
@@ -34,7 +34,7 @@ function DeleteModal({
           autoFocus
           value={typed}
           onChange={(e) => setTyped(e.target.value)}
-          className="w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm focus:border-danger"
+          className={`mono ${FIELD}`}
         />
       </label>
 
@@ -61,18 +61,18 @@ function EndpointPanel({
 
   return (
     <div>
-      <p className="mb-3 text-sm text-content-muted">{endpoint.description}</p>
+      <p className="mb-3 text-[13px] text-content-muted">{endpoint.description}</p>
 
-      <div className="flex gap-2">
-        <pre className="mono flex-1 overflow-x-auto rounded-md bg-surface-sunken px-3 py-2.5 text-xs">
+      <div className="flex items-center gap-2">
+        <pre className="mono scroll-thin min-w-0 flex-1 overflow-x-auto rounded-[10px] border border-border bg-surface px-3.5 py-3 text-[13px] text-content">
           {shown}
         </pre>
-        {revealed && endpoint.url ? <CopyButton value={endpoint.url} label="Copy" /> : null}
+        {revealed && endpoint.url ? <CopyButton value={endpoint.url} label="Copy" primary /> : null}
       </div>
 
       {revealed && endpoint.psql ? (
-        <div className="mt-3 flex gap-2">
-          <pre className="mono flex-1 overflow-x-auto rounded-md bg-surface-sunken px-3 py-2.5 text-xs">
+        <div className="mt-2 flex items-center gap-2">
+          <pre className="mono scroll-thin min-w-0 flex-1 overflow-x-auto rounded-[10px] border border-border bg-surface px-3.5 py-3 text-[13px] text-content-muted">
             {endpoint.psql}
           </pre>
           <CopyButton value={endpoint.psql} />
@@ -80,19 +80,19 @@ function EndpointPanel({
       ) : null}
 
       {endpoint.caveat ? (
-        <p className="mt-3 rounded-md bg-warn/10 px-3 py-2 text-xs text-warn">{endpoint.caveat}</p>
+        <p className="mt-3 rounded-[10px] bg-warn/10 px-3 py-2 text-xs leading-relaxed text-warn">{endpoint.caveat}</p>
       ) : null}
 
-      <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-2 text-xs sm:grid-cols-4">
+      <dl className="mt-4 flex flex-wrap gap-x-7 gap-y-2 text-[13px]">
         {[
           ["Host", endpoint.host],
           ["Port", String(endpoint.port)],
           ["User", endpoint.user],
           ["Database", endpoint.database],
         ].map(([label, value]) => (
-          <div key={label}>
+          <div key={label} className="flex gap-2">
             <dt className="text-content-subtle">{label}</dt>
-            <dd className="mono mt-0.5 break-all">{value}</dd>
+            <dd className="mono break-all">{value}</dd>
           </div>
         ))}
       </dl>
@@ -115,7 +115,7 @@ function ConnectionCard({ projectId, disabled }: { projectId: string; disabled: 
 
   if (disabled) {
     return (
-      <Card className="px-4 py-8 text-center text-sm text-content-muted">
+      <Card className="px-5 py-8 text-center text-sm text-content-muted">
         Connection strings appear once the project is running.
       </Card>
     );
@@ -134,19 +134,21 @@ function ConnectionCard({ projectId, disabled }: { projectId: string; disabled: 
 
   return (
     <Card className="p-5">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Connect</h2>
         {/* A segmented control, not three loose buttons — these are one choice
             with three options, and the old styling made the unselected ones
             look like separate actions. */}
-        <div className="inline-flex rounded-lg border border-border bg-surface-sunken p-0.5">
+        <div role="tablist" className="inline-flex rounded-[10px] bg-control p-[3px]">
           {endpoints.map((endpoint, index) => (
             <button
               key={endpoint.kind}
               onClick={() => setSelected(index)}
-              aria-pressed={index === selected}
-              className={`rounded-[7px] px-3 py-1.5 text-sm transition-colors ${
+              role="tab"
+              aria-selected={index === selected}
+              className={`h-7 rounded-[7px] px-3 text-[13px] transition-colors ${
                 index === selected
-                  ? "bg-surface-raised font-medium text-content shadow-card"
+                  ? "bg-control-hover font-medium text-content"
                   : "text-content-muted hover:text-content"
               }`}
             >
@@ -154,7 +156,7 @@ function ConnectionCard({ projectId, disabled }: { projectId: string; disabled: 
             </button>
           ))}
         </div>
-        <Button variant="secondary" size="sm" onClick={() => setRevealed((v) => !v)}>
+        <Button variant="secondary" size="sm" className="ml-auto" onClick={() => setRevealed((v) => !v)}>
           {revealed ? "Hide password" : "Reveal password"}
         </Button>
       </div>
@@ -162,6 +164,103 @@ function ConnectionCard({ projectId, disabled }: { projectId: string; disabled: 
       {active ? <EndpointPanel endpoint={active} revealed={revealed} /> : (
         <p className="text-sm text-content-muted">Loading…</p>
       )}
+    </Card>
+  );
+}
+
+function formatPoint(ms: number): string {
+  return new Date(ms).toLocaleString(undefined, {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+/**
+ * Point-in-time recovery, drawn as what it is: a span of time, from the oldest
+ * backup that can still restore to the newest point WAL reaches, with each
+ * backup marked along it. Hidden until the project has backups to speak of.
+ */
+function RecoveryWindowCard({ projectId }: { projectId: string }) {
+  const { data } = useQuery({
+    queryKey: ["backups", projectId],
+    queryFn: () => api.backups(projectId),
+    refetchInterval: 30_000,
+  });
+  const status = data?.status;
+  if (!status?.enabled) return null;
+
+  const win = status.window;
+  const header = (
+    <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+      <h2 className="text-[15px] font-semibold tracking-[-0.01em]">Recovery window</h2>
+      {win?.earliest && win.latest ? (
+        <span className="text-[13px] text-content-muted">
+          Restore to any moment since {formatPoint(win.earliest)}
+        </span>
+      ) : null}
+      <Link
+        to={`/projects/${projectId}/backups`}
+        className="ml-auto text-[13px] font-medium text-accent hover:text-accent-hover"
+      >
+        Restore to a point in time →
+      </Link>
+    </div>
+  );
+
+  if (!win || win.empty || !win.earliest || !win.latest) {
+    return (
+      <Card className="mb-4 p-5">
+        {header}
+        <p className="mt-3 text-[13px] text-content-muted">
+          {status.awaitingFirstBackup
+            ? "The first backup has not run yet. Once it has, you can restore to any second after it."
+            : "No backup can restore this cluster yet."}
+        </p>
+      </Card>
+    );
+  }
+
+  const span = Math.max(1, win.latest - win.earliest);
+  const currentDb = status.stanzaInfo?.currentDbId ?? null;
+  const marks = (status.stanzaInfo?.backups ?? [])
+    .filter((b) => currentDb === null || b.dbId === currentDb)
+    .map((b) => ({ ...b, at: (b.finishedAt - win.earliest!) / span }))
+    .filter((b) => b.at >= -0.001 && b.at <= 1.001);
+  const healthy = status.archivingHealthy !== false;
+
+  return (
+    <Card className="mb-4 p-5">
+      {header}
+      <div className="relative mt-5 h-6" aria-hidden>
+        <div className="absolute inset-x-0 top-2.5 h-1.5 rounded-full bg-accent/30" />
+        {marks.map((b) => (
+          <div
+            key={b.label}
+            title={`${b.type} backup · ${formatPoint(b.finishedAt)}`}
+            className={`absolute top-1 w-[3px] rounded-full ${b.type === "full" ? "h-4.5 bg-accent" : "h-3.5 translate-y-0.5 bg-content-muted"}`}
+            style={{ left: `calc(${Math.min(1, Math.max(0, b.at)) * 100}% - 1.5px)` }}
+          />
+        ))}
+        <div
+          className={`absolute top-1 right-0 h-3.5 w-3.5 rounded-full ${healthy ? "bg-ok shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-ok)_20%,transparent)]" : "bg-warn"}`}
+        />
+      </div>
+      <div className="mt-1.5 flex flex-wrap justify-between gap-2 text-xs text-content-subtle">
+        <span>{formatPoint(win.earliest)}</span>
+        <span>
+          {win.backupCount} backup{win.backupCount === 1 ? "" : "s"}
+          {win.strandedByUpgrade > 0 ? ` · ${win.strandedByUpgrade} from an older Postgres version` : ""}
+        </span>
+        <span className={healthy ? "text-ok" : "text-warn"}>
+          {healthy
+            ? status.archivingCheckedAt
+              ? `Now · WAL archiving healthy, checked ${relativeTime(status.archivingCheckedAt)}`
+              : "Now"
+            : `Up to ${formatPoint(win.latest)} · WAL archiving is failing`}
+        </span>
+      </div>
     </Card>
   );
 }
@@ -220,13 +319,10 @@ export default function ProjectDetailPage() {
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3 text-xs text-content-muted">
-          <span>
-            {formatBytes(project.memoryBytes)} · {(project.nanoCpus / 1e9).toFixed(1)} CPU
-          </span>
-          {runtime ? <span>container {runtime.containerExists ? runtime.status : "missing"}</span> : null}
-          <span className="text-content-subtle">created {relativeTime(project.createdAt)}</span>
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-content-subtle">
+          {runtime ? <span>Container {runtime.containerExists ? runtime.status : "missing"}</span> : null}
+          <span>Created {relativeTime(project.createdAt)}</span>
         </div>
 
         <div className="flex gap-2">
@@ -252,10 +348,10 @@ export default function ProjectDetailPage() {
       </div>
 
       {project.lastError ? (
-        <Card className="mb-4 border-danger/40 p-4">
-          <div className="text-xs font-medium text-danger">Last error</div>
-          <p className="mono mt-1 text-xs text-content-muted">{project.lastError}</p>
-        </Card>
+        <div className="mb-4 rounded-[14px] border border-danger/30 bg-danger/6 p-4">
+          <div className="text-[13px] font-semibold text-danger">Last error</div>
+          <p className="mono mt-1.5 text-xs leading-relaxed whitespace-pre-wrap text-content-muted">{project.lastError}</p>
+        </div>
       ) : null}
 
       {activeJob ? (
@@ -276,9 +372,13 @@ export default function ProjectDetailPage() {
         </Card>
       ) : null}
 
-      <ProjectMetricsCard projectId={id} running={project.state === "running"} />
+      <div className="mb-4">
+        <ConnectionCard projectId={id} disabled={project.state !== "running"} />
+      </div>
 
-      <ConnectionCard projectId={id} disabled={project.state !== "running"} />
+      {project.state === "running" ? <RecoveryWindowCard projectId={id} /> : null}
+
+      <ProjectMetricsCard projectId={id} running={project.state === "running"} />
 
       {confirmingDelete ? (
         <DeleteModal

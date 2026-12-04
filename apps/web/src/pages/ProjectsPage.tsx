@@ -113,48 +113,129 @@ function CreateProjectModal({ onClose }: { onClose: () => void }) {
 /** States that are still moving, so the badge animates rather than sitting still. */
 const TRANSIENT = new Set(["creating", "deleting", "upgrading"]);
 
-function ProjectRow({ project }: { project: Project }) {
+/**
+ * The connection string, masked, straight on the card — the thing most visits
+ * to this page are for. Shares its cache entry with the project's own page.
+ */
+function ConnectionPreview({ projectId }: { projectId: string }) {
+  const { data } = useQuery({
+    queryKey: ["connection", projectId, false],
+    queryFn: () => api.connection(projectId, false),
+    staleTime: 60_000,
+  });
+  const url = data?.connection.endpoints[0]?.maskedUrl;
+  return (
+    <div className="mono truncate rounded-[10px] border border-border bg-surface px-3 py-2.5 text-xs text-content-muted">
+      {url ?? "\u00a0"}
+    </div>
+  );
+}
+
+function StatusLine({ project }: { project: Project }) {
+  if (project.state === "running") return <ConnectionPreview projectId={project.id} />;
+
+  if (project.state === "failed") {
+    return (
+      // The clamp sits on an inner element: on the padded box itself, the
+      // padding leaves half of the third line showing below the cut.
+      <div
+        className="rounded-[10px] border border-danger/25 bg-danger/6 px-3 py-2.5 text-[13px] leading-relaxed text-danger"
+        title={project.lastError ?? undefined}
+      >
+        <p className="line-clamp-2">{project.lastError ?? "Provisioning failed. Open the project for details."}</p>
+      </div>
+    );
+  }
+
+  const message = {
+    creating: "Provisioning — Postgres is starting and backups are being set up.",
+    stopped: "Stopped. Data and backups are kept.",
+    deleting: "Being deleted.",
+    upgrading: "Upgrading to a new Postgres version.",
+  }[project.state];
+
+  return (
+    <div className="rounded-[10px] border border-dashed border-border-strong px-3 py-2.5 text-[13px] text-content-muted">
+      {message}
+    </div>
+  );
+}
+
+function ProjectCard({ project }: { project: Project }) {
   return (
     /*
-     * The whole row is the link target, via an overlay anchor rather than an
-     * anchor per cell. Making only the name clickable is the kind of thing that
-     * is fine the first time and irritating the hundredth.
+     * The whole card is the link target, via an overlay anchor rather than
+     * wrapping everything in one — so the card's text stays selectable.
      */
-    <tr className="group relative border-b border-border transition-colors last:border-0 hover:bg-accent-soft/60">
-      <td className="relative px-5 py-3.5">
-        <Link
-          to={`/projects/${project.id}`}
-          className="font-medium transition-colors group-hover:text-accent after:absolute after:inset-0 after:content-['']"
-        >
-          {project.name}
-        </Link>
-        <div className="mono mt-0.5 text-xs text-content-subtle">{project.ref}</div>
-      </td>
-      <td className="px-5 py-3.5">
+    <div
+      className={`group relative flex min-w-0 flex-col gap-4 rounded-[14px] border bg-surface-raised p-5 shadow-card transition-colors hover:border-border-strong ${
+        project.state === "failed" ? "border-danger/30" : "border-border"
+      }`}
+    >
+      <div className="flex items-start gap-3">
+        <div className="min-w-0 flex-1">
+          <Link
+            to={`/projects/${project.id}`}
+            className="block truncate text-base font-semibold tracking-[-0.01em] after:absolute after:inset-0 after:rounded-[14px] after:content-['']"
+          >
+            {project.name}
+          </Link>
+          <div className="mono mt-0.5 text-xs text-content-subtle">{project.ref}</div>
+        </div>
         <Badge tone={projectStateTone(project.state)} dot pulse={TRANSIENT.has(project.state)}>
           {project.state}
         </Badge>
-        {project.lastError ? (
-          <div className="mt-1 max-w-xs truncate text-xs text-danger" title={project.lastError}>
-            {project.lastError}
-          </div>
-        ) : null}
-      </td>
-      <td className="px-5 py-3.5 text-content-muted">Postgres {project.pgMajor}</td>
-      <td className="px-5 py-3.5 text-content-muted">
-        {formatBytes(project.memoryBytes)} · {(project.nanoCpus / 1e9).toFixed(1)} CPU
-      </td>
-      <td className="mono px-5 py-3.5 text-content-muted">{project.hostPort ?? "—"}</td>
-      <td className="px-5 py-3.5 text-content-muted">{relativeTime(project.createdAt)}</td>
-      <td className="w-8 pr-4 text-right">
-        <span
-          aria-hidden
-          className="inline-block text-content-subtle opacity-0 transition-opacity group-hover:opacity-100"
-        >
-          →
+      </div>
+
+      <StatusLine project={project} />
+
+      <div className="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-content-subtle">
+        <span>Postgres {project.pgMajor}</span>
+        <span>
+          {formatBytes(project.memoryBytes)} · {(project.nanoCpus / 1e9).toFixed(1)} CPU
         </span>
-      </td>
-    </tr>
+        {project.parentProjectId ? <span>Branch</span> : null}
+        <span className="ml-auto">Created {relativeTime(project.createdAt)}</span>
+      </div>
+    </div>
+  );
+}
+
+const HOLDS_RESOURCES = new Set(["running", "creating", "upgrading"]);
+
+/** Four numbers across the top, from the list itself — nothing extra to fetch. */
+function Summary({ projects }: { projects: Project[] }) {
+  const running = projects.filter((p) => p.state === "running").length;
+  const attention = projects.filter((p) => p.state === "failed").length;
+  // What the host has promised away: everything with a container that runs or
+  // is about to. Stopped and failed projects hold no memory.
+  const holding = projects.filter((p) => HOLDS_RESOURCES.has(p.state));
+  const memory = holding.reduce((sum, p) => sum + p.memoryBytes, 0);
+  const cpus = holding.reduce((sum, p) => sum + p.nanoCpus / 1e9, 0);
+
+  const tiles: Array<{ label: string; value: string; unit?: string; tone?: string }> = [
+    { label: "Running", value: String(running), unit: `of ${projects.length}` },
+    { label: "Memory reserved", value: formatBytes(memory) },
+    { label: "CPU reserved", value: cpus.toFixed(1), unit: cpus === 1 ? "core" : "cores" },
+    {
+      label: "Needs attention",
+      value: String(attention),
+      tone: attention > 0 ? "text-danger" : undefined,
+    },
+  ];
+
+  return (
+    <div className="mb-8 grid grid-cols-2 gap-px overflow-hidden rounded-[14px] border border-border bg-border lg:grid-cols-4">
+      {tiles.map((t) => (
+        <div key={t.label} className="bg-surface-raised px-5 py-4">
+          <div className="text-xs font-medium text-content-subtle">{t.label}</div>
+          <div className={`mt-2 text-2xl font-semibold tracking-[-0.02em] ${t.tone ?? ""}`}>
+            {t.value}
+            {t.unit ? <span className="ml-1.5 text-[15px] font-medium text-content-subtle">{t.unit}</span> : null}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -175,20 +256,23 @@ export default function ProjectsPage() {
     <>
       <PageHeader
         title="Projects"
-        description="Each project is its own Postgres container, with its own volume, credentials and superuser."
-        actions={<Button onClick={() => setCreating(true)}>New project</Button>}
+        description="Each project is its own Postgres, with backups and point-in-time recovery."
+        actions={
+          <Button onClick={() => setCreating(true)}>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden>
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            New project
+          </Button>
+        }
       />
 
       {isLoading ? (
-        <Card className="divide-y divide-border">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="flex items-center gap-4 px-5 py-4">
-              <div className="h-4 w-40 animate-pulse rounded bg-surface-sunken" />
-              <div className="h-4 w-20 animate-pulse rounded-full bg-surface-sunken" />
-              <div className="ml-auto h-4 w-24 animate-pulse rounded bg-surface-sunken" />
-            </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          {[0, 1].map((i) => (
+            <div key={i} className="h-[168px] animate-pulse rounded-[14px] border border-border bg-surface-raised" />
           ))}
-        </Card>
+        </div>
       ) : error ? (
         <Card className="px-6 py-14 text-center text-sm text-danger">
           {error instanceof ApiError ? error.message : "Could not load projects."}
@@ -197,30 +281,17 @@ export default function ProjectsPage() {
         <EmptyState
           title="No projects yet"
           description="Create one and you get a Postgres connection string in about a minute — the first project on a version has to pull the image."
+          hint={<Button onClick={() => setCreating(true)}>New project</Button>}
         />
       ) : (
-        <Card className="overflow-hidden">
-          <div className="scroll-thin overflow-x-auto">
-            <table className="w-full min-w-[52rem] text-sm">
-              <thead className="border-b border-border bg-surface-overlay text-left text-[11px] uppercase tracking-[0.06em] text-content-subtle">
-                <tr>
-                  <th className="px-5 py-3 font-semibold">Project</th>
-                  <th className="px-5 py-3 font-semibold">State</th>
-                  <th className="px-5 py-3 font-semibold">Version</th>
-                  <th className="px-5 py-3 font-semibold">Resources</th>
-                  <th className="px-5 py-3 font-semibold">Port</th>
-                  <th className="px-5 py-3 font-semibold">Created</th>
-                  <th className="w-8" />
-                </tr>
-              </thead>
-              <tbody>
-                {projects.map((project) => (
-                  <ProjectRow key={project.id} project={project} />
-                ))}
-              </tbody>
-            </table>
+        <>
+          <Summary projects={projects} />
+          <div className="grid gap-4 md:grid-cols-2">
+            {projects.map((project) => (
+              <ProjectCard key={project.id} project={project} />
+            ))}
           </div>
-        </Card>
+        </>
       )}
 
       {creating ? <CreateProjectModal onClose={() => setCreating(false)} /> : null}

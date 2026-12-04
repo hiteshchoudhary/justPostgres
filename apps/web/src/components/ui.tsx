@@ -23,12 +23,42 @@ export function Logo({ size = 28, className = "" }: { size?: number; className?:
   );
 }
 
+/**
+ * The interface mark: a database glyph on a blue tile.
+ *
+ * Drawn rather than the PNG logo, so it stays crisp at nav size and takes the
+ * theme's accent. The PNG remains the favicon and the empty-state art.
+ */
+export function Mark({ size = 26 }: { size?: number }) {
+  return (
+    <span
+      aria-hidden
+      className="flex shrink-0 items-center justify-center rounded-[7px] bg-accent text-accent-content"
+      style={{ width: size, height: size }}
+    >
+      <svg
+        width={Math.round(size * 0.58)}
+        height={Math.round(size * 0.58)}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      >
+        <ellipse cx="12" cy="6" rx="7" ry="3" />
+        <path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6" />
+        <path d="M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3" />
+      </svg>
+    </span>
+  );
+}
+
 /** The mark and the name, as they appear together. */
-export function Wordmark({ size = 28 }: { size?: number }) {
+export function Wordmark({ size = 26 }: { size?: number }) {
   return (
     <span className="flex items-center gap-2.5">
-      <Logo size={size} />
-      <span className="text-[15px] font-semibold tracking-tight">
+      <Mark size={size} />
+      <span className="text-[15px] font-semibold tracking-[-0.01em]">
         just<span className="text-accent">postgres</span>
       </span>
     </span>
@@ -47,7 +77,7 @@ export function PageHeader({
   return (
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-[-0.02em]">{title}</h1>
+        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em]">{title}</h1>
         {description ? (
           <p className="mt-1.5 max-w-3xl text-sm leading-relaxed text-content-muted">{description}</p>
         ) : null}
@@ -60,7 +90,7 @@ export function PageHeader({
 export function Card({ children, className = "" }: { children: ReactNode; className?: string }) {
   return (
     <div
-      className={`rounded-xl border border-border bg-surface-raised shadow-card ${className}`}
+      className={`rounded-[14px] border border-border bg-surface-raised shadow-card ${className}`}
     >
       {children}
     </div>
@@ -80,7 +110,7 @@ export function CardHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border px-5 py-4">
       <div className="min-w-0">
-        <h2 className="text-sm font-semibold">{title}</h2>
+        <h2 className="text-[15px] font-semibold tracking-[-0.01em]">{title}</h2>
         {description ? (
           <p className="mt-1 max-w-2xl text-xs leading-relaxed text-content-muted">{description}</p>
         ) : null}
@@ -101,7 +131,9 @@ export function EmptyState({
 }) {
   return (
     <Card className="px-6 py-16 text-center">
-      <Logo size={40} className="mx-auto opacity-40" />
+      <span className="mx-auto flex w-fit opacity-60">
+        <Mark size={40} />
+      </span>
       <p className="mt-4 text-sm font-semibold">{title}</p>
       <p className="mx-auto mt-1.5 max-w-md text-sm leading-relaxed text-content-muted">
         {description}
@@ -185,14 +217,16 @@ export function Button({
   title?: string;
   className?: string;
 }) {
+  // Filled, never outlined: the main action is solid white on dark (black on
+  // light), everything else a quiet grey fill.
   const styles = {
-    primary: "bg-accent text-accent-content hover:bg-accent-hover shadow-card",
-    secondary: "border border-border-strong bg-surface-raised text-content hover:bg-surface-sunken",
-    danger: "border border-danger/35 bg-surface-raised text-danger hover:bg-danger/10",
-    ghost: "text-content-muted hover:bg-surface-sunken hover:text-content",
+    primary: "bg-primary text-primary-content hover:bg-primary-hover font-semibold",
+    secondary: "bg-control text-content hover:bg-control-hover",
+    danger: "bg-danger/10 text-danger hover:bg-danger/18",
+    ghost: "text-content-muted hover:bg-control hover:text-content",
   }[variant];
 
-  const sizing = size === "sm" ? "px-2.5 py-1 text-xs" : "px-3.5 py-2 text-sm";
+  const sizing = size === "sm" ? "h-7 px-2.5 text-xs" : "h-9 px-3.5 text-sm";
 
   return (
     <button
@@ -201,7 +235,7 @@ export function Button({
       disabled={disabled || loading}
       title={title}
       aria-busy={loading || undefined}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45 ${sizing} ${styles} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-[9px] font-medium whitespace-nowrap transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45 ${sizing} ${styles} ${className}`}
     >
       {loading ? <Spinner /> : null}
       {children}
@@ -210,7 +244,7 @@ export function Button({
 }
 
 const BADGE_TONES = {
-  neutral: "bg-surface-sunken text-content-muted",
+  neutral: "bg-control text-content-muted",
   ok: "bg-ok/12 text-ok",
   warn: "bg-warn/12 text-warn",
   danger: "bg-danger/12 text-danger",
@@ -240,7 +274,7 @@ export function Badge({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${BADGE_TONES[tone]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs leading-none font-medium capitalize ${BADGE_TONES[tone]}`}
     >
       {dot ? (
         <span
@@ -254,7 +288,7 @@ export function Badge({
 
 export function ProgressBar({ percent }: { percent: number }) {
   return (
-    <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken">
+    <div className="h-1.5 w-full overflow-hidden rounded-full bg-control">
       <div
         className="h-full rounded-full bg-accent transition-[width] duration-500"
         style={{ width: `${Math.min(100, Math.max(0, percent))}%` }}
@@ -279,17 +313,25 @@ export function relativeTime(epochMs: number | null): string {
   return formatter.format(-Math.round(delta / chosen[0]), chosen[1]);
 }
 
+/**
+ * Text fields keep a hairline border — unlike buttons, a field needs an edge to
+ * read as somewhere to type — and take a soft accent ring on focus.
+ */
+export const FIELD =
+  "h-10 w-full rounded-[10px] border border-border-strong bg-surface-raised px-3 text-sm transition-[border-color,box-shadow] placeholder:text-content-subtle hover:border-content-subtle focus:border-accent focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--color-accent)_22%,transparent)] focus:outline-none";
+
 export function Input({
   label,
   hint,
+  className = "",
   ...props
 }: { label: string; hint?: string } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs font-medium text-content-muted">{label}</span>
+      <span className="mb-1.5 block text-[13px] font-medium text-content">{label}</span>
       <input
         {...props}
-        className="w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm transition-colors placeholder:text-content-subtle hover:border-content-subtle focus:border-accent"
+        className={`${FIELD} ${className}`}
       />
       {hint ? <span className="mt-1.5 block text-xs text-content-subtle">{hint}</span> : null}
     </label>
@@ -304,10 +346,10 @@ export function Select({
 }: { label: string; hint?: string } & React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-xs font-medium text-content-muted">{label}</span>
+      <span className="mb-1.5 block text-[13px] font-medium text-content">{label}</span>
       <select
         {...props}
-        className="w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm transition-colors hover:border-content-subtle focus:border-accent"
+        className={FIELD}
       >
         {children}
       </select>
@@ -363,10 +405,10 @@ export function Modal({
       onClick={onClose}
     >
       <div
-        className={`w-full ${wide ? "max-w-2xl" : "max-w-md"} rounded-xl border border-border bg-surface-raised p-6 shadow-overlay`}
+        className={`w-full ${wide ? "max-w-2xl" : "max-w-md"} rounded-2xl border border-border bg-surface-raised p-6 shadow-overlay`}
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="text-base font-semibold tracking-tight">{title}</h2>
+        <h2 className="text-lg font-semibold tracking-[-0.01em]">{title}</h2>
         {description ? (
           <p className="mt-1.5 text-sm leading-relaxed text-content-muted">{description}</p>
         ) : null}
@@ -384,7 +426,16 @@ export function Modal({
  * a self-hosted control plane is first reached — plain HTTP on a LAN address.
  * Falling back keeps the button honest there instead of silently doing nothing.
  */
-export function CopyButton({ value, label = "Copy" }: { value: string; label?: string }) {
+export function CopyButton({
+  value,
+  label = "Copy",
+  primary = false,
+}: {
+  value: string;
+  label?: string;
+  /** The main action of its card, so it takes the primary style. */
+  primary?: boolean;
+}) {
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
@@ -409,7 +460,7 @@ export function CopyButton({ value, label = "Copy" }: { value: string; label?: s
   };
 
   return (
-    <Button variant="secondary" onClick={() => void copy()}>
+    <Button variant={primary ? "primary" : "secondary"} onClick={() => void copy()}>
       {copied ? "Copied" : label}
     </Button>
   );

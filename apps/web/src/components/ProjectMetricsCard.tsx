@@ -34,10 +34,10 @@ function Stat({
 }) {
   const colour = tone === "danger" ? "text-danger" : tone === "warn" ? "text-warn" : "";
   return (
-    <div className="px-4 py-3">
-      <div className="text-xs text-content-muted">{label}</div>
-      <div className={`mono mt-1 text-lg ${colour}`}>{value}</div>
-      {detail ? <div className="mt-0.5 text-xs text-content-subtle">{detail}</div> : null}
+    <div className="px-5 py-4">
+      <div className="text-xs font-medium text-content-subtle">{label}</div>
+      <div className={`mt-2 text-[22px] leading-none font-semibold tracking-[-0.02em] ${colour}`}>{value}</div>
+      {detail ? <div className="mt-1.5 text-xs text-content-subtle">{detail}</div> : null}
     </div>
   );
 }

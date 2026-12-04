@@ -188,10 +188,10 @@ export default function ObjectStorageCard() {
               key={p.id}
               type="button"
               onClick={() => set("provider", p.id)}
-              className={`rounded-md border px-3 py-1.5 text-sm ${
+              className={`h-8 rounded-lg px-3 text-sm transition-colors ${
                 form.provider === p.id
-                  ? "border-accent bg-accent-soft text-accent"
-                  : "border-border hover:bg-surface-raised"
+                  ? "bg-accent-soft font-medium text-accent"
+                  : "bg-control text-content-muted hover:bg-control-hover hover:text-content"
               }`}
             >
               {p.label}

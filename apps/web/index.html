@@ -17,8 +17,8 @@
        * Painted before React mounts, so the first frame is the app's own
        * background rather than a flash of white on a dark theme.
        */
-      html { background: #ffffff; }
-      @media (prefers-color-scheme: dark) { html { background: #0b1016; } }
+      html { background: #fafafa; }
+      @media (prefers-color-scheme: dark) { html { background: #09090b; } }
     </style>
     <script>
       // Applied before the first paint. Doing this in React instead means a
@@ -28,7 +28,7 @@
         var t = localStorage.getItem("jp-theme");
         if (t === "light" || t === "dark") {
           document.documentElement.setAttribute("data-theme", t);
-          document.documentElement.style.background = t === "dark" ? "#0b1016" : "#ffffff";
+          document.documentElement.style.background = t === "dark" ? "#09090b" : "#fafafa";
         }
       } catch (e) {}
     </script>

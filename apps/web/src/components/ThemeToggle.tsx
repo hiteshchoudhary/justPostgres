@@ -61,7 +61,7 @@ export default function ThemeToggle() {
       onClick={next}
       title={`${LABELS[theme]}. Click to change.`}
       aria-label={LABELS[theme]}
-      className="rounded-lg p-2 text-content-muted transition-colors hover:bg-surface-sunken hover:text-content"
+      className="flex h-8 w-8 items-center justify-center rounded-lg text-content-muted transition-colors hover:bg-control hover:text-content"
     >
       <svg
         viewBox="0 0 20 20"

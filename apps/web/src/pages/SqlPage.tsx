@@ -93,6 +93,22 @@ function ConfirmDestructive({
   );
 }
 
+/**
+ * The editor stays dark in both themes — its syntax colours are a dark palette
+ * — but on the app's neutral near-black rather than the bundled theme's
+ * blue-grey, which looked like a different product dropped into the page.
+ */
+const EDITOR_SURFACE = EditorView.theme(
+  {
+    "&": { backgroundColor: "#0c0c0e", fontSize: "13px" },
+    ".cm-gutters": { backgroundColor: "#0c0c0e", borderRight: "1px solid #222226", color: "#5f5f68" },
+    ".cm-activeLine": { backgroundColor: "#ffffff08" },
+    ".cm-activeLineGutter": { backgroundColor: "#ffffff08", color: "#a1a1aa" },
+    ".cm-content": { fontFamily: "var(--font-mono)", padding: "10px 0" },
+  },
+  { dark: true },
+);
+
 export default function SqlPage() {
   const { id = "" } = useParams();
   const [text, setText] = useState(STARTER_SQL);
@@ -145,6 +161,7 @@ export default function SqlPage() {
     return [
       sql({ dialect: PostgreSQL, schema: tables, upperCaseKeywords: false }),
       EditorView.lineWrapping,
+      EDITOR_SURFACE,
       // High precedence so Cmd/Ctrl-Enter beats CodeMirror's own bindings.
       Prec.highest(
         keymap.of([

@@ -109,7 +109,16 @@ function ChangePasswordModal({ onClose }: { onClose: () => void }) {
   );
 }
 
-export default function AccountMenu({ admin }: { admin: AdminSummary }) {
+export default function AccountMenu({
+  admin,
+  placement = "down",
+  showEmail = false,
+}: {
+  admin: AdminSummary;
+  /** "up" for the project sidebar, where the button sits at the bottom. */
+  placement?: "down" | "up";
+  showEmail?: boolean;
+}) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [changing, setChanging] = useState(false);
@@ -146,18 +155,23 @@ export default function AccountMenu({ admin }: { admin: AdminSummary }) {
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex items-center gap-2 rounded-lg py-1 pl-1 pr-2 text-xs text-content-muted transition-colors hover:bg-surface-sunken hover:text-content"
+        aria-label="Account"
+        className={`flex min-w-0 items-center gap-2.5 rounded-full text-[13px] text-content-muted transition-colors hover:text-content ${
+          showEmail ? "w-full rounded-lg p-1.5 pr-2 hover:bg-control" : ""
+        }`}
       >
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent-soft text-[11px] font-semibold text-accent">
+        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-control text-xs font-semibold text-content">
           {initial}
         </span>
-        <span className="hidden max-w-[12rem] truncate md:inline">{admin.email}</span>
+        {showEmail ? <span className="truncate">{admin.email}</span> : null}
       </button>
 
       {open ? (
         <div
           role="menu"
-          className="absolute right-0 z-50 mt-1.5 w-60 overflow-hidden rounded-xl border border-border bg-surface-raised shadow-overlay"
+          className={`absolute z-50 w-60 overflow-hidden rounded-xl border border-border bg-surface-raised shadow-overlay ${
+            placement === "up" ? "bottom-full left-0 mb-1.5" : "right-0 mt-1.5"
+          }`}
         >
           <div className="border-b border-border px-3 py-2.5">
             <p className="truncate text-xs font-medium" title={admin.email}>
@@ -172,7 +186,7 @@ export default function AccountMenu({ admin }: { admin: AdminSummary }) {
               setOpen(false);
               setChanging(true);
             }}
-            className="block w-full px-3 py-2 text-left text-sm text-content-muted transition-colors hover:bg-surface-sunken hover:text-content"
+            className="block w-full px-3 py-2 text-left text-sm text-content-muted transition-colors hover:bg-control hover:text-content"
           >
             Change password
           </button>
@@ -183,7 +197,7 @@ export default function AccountMenu({ admin }: { admin: AdminSummary }) {
               setOpen(false);
               logout.mutate();
             }}
-            className="block w-full border-t border-border px-3 py-2 text-left text-sm text-content-muted transition-colors hover:bg-surface-sunken hover:text-content"
+            className="block w-full border-t border-border px-3 py-2 text-left text-sm text-content-muted transition-colors hover:bg-control hover:text-content"
           >
             Sign out
           </button>

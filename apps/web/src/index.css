@@ -5,61 +5,83 @@
  * reference the semantic names only, so a future theme swap touches this file
  * and nothing else.
  *
- * The accent is the blue from the logo. It was teal, which is a perfectly good
- * colour and belonged to a different product — an interface whose accent
- * disagrees with its own mark reads as unfinished before anyone can say why.
+ * Neutral greys with no colour tint, and blue used sparingly. The surfaces
+ * used to be blue-tinted as well, and a blue accent on blue-grey ground blurs
+ * into it: nothing looked sharp. Now the ground is neutral, the main action is
+ * solid white (black in light mode), and blue marks only identity, links,
+ * focus and data.
+ *
+ * `primary` is the main button. `control` is the filled grey behind secondary
+ * buttons, segmented controls and active nav items: they have no outline,
+ * because a 1px border around every button is the look of a generated UI.
  */
 @theme {
-  --color-surface: #ffffff;
-  --color-surface-raised: #ffffff;
-  --color-surface-sunken: #f1f5f9;
-  /* One step above the page, for nav bars and table headers. */
-  --color-surface-overlay: #f8fafc;
-  --color-border: #e6eaf0;
-  --color-border-strong: #cbd5e1;
-  --color-content: #0b1220;
-  --color-content-muted: #55637a;
-  --color-content-subtle: #8b97ab;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --color-accent: #1d63d8;
-  --color-accent-hover: #1a56bd;
+  --color-surface: #fafafa;
+  --color-surface-raised: #ffffff;
+  --color-surface-sunken: #f4f4f5;
+  /* Nav bars, the project sidebar and table headers. */
+  --color-surface-overlay: #ffffff;
+  --color-border: #e4e4e7;
+  --color-border-strong: #d4d4d8;
+  --color-content: #09090b;
+  --color-content-muted: #52525b;
+  --color-content-subtle: #71717a;
+
+  --color-primary: #18181b;
+  --color-primary-hover: #27272a;
+  --color-primary-content: #fafafa;
+  --color-control: #f0f0f2;
+  --color-control-hover: #e4e4e7;
+
+  --color-accent: #2563eb;
+  --color-accent-hover: #1d4ed8;
   --color-accent-content: #ffffff;
   /* Tint for selected rows and subtle accent fills. */
-  --color-accent-soft: #eaf1fd;
+  --color-accent-soft: #eef3ff;
 
   --color-ok: #15803d;
   --color-warn: #b45309;
   --color-danger: #be123c;
 
-  --shadow-card: 0 1px 2px rgb(11 18 32 / 0.05), 0 1px 3px rgb(11 18 32 / 0.04);
-  --shadow-raised: 0 4px 12px rgb(11 18 32 / 0.08), 0 1px 3px rgb(11 18 32 / 0.06);
-  --shadow-overlay: 0 16px 48px rgb(11 18 32 / 0.18);
+  --shadow-card: 0 1px 2px rgb(9 9 11 / 0.04);
+  --shadow-raised: 0 4px 12px rgb(9 9 11 / 0.06), 0 1px 3px rgb(9 9 11 / 0.05);
+  --shadow-overlay: 0 16px 48px rgb(9 9 11 / 0.16);
 }
 
 @media (prefers-color-scheme: dark) {
   @theme {
-    --color-surface: #0b1016;
-    --color-surface-raised: #111823;
-    --color-surface-sunken: #080c11;
-    --color-surface-overlay: #0e141d;
-    --color-border: #1d2836;
-    --color-border-strong: #2f3d4f;
-    --color-content: #e7edf5;
-    --color-content-muted: #93a1b5;
-    --color-content-subtle: #64748b;
+    --color-surface: #09090b;
+    --color-surface-raised: #111113;
+    --color-surface-sunken: #18181b;
+    --color-surface-overlay: #0c0c0e;
+    --color-border: #222226;
+    --color-border-strong: #303036;
+    --color-content: #fafafa;
+    --color-content-muted: #a1a1aa;
+    --color-content-subtle: #80808a;
 
-    --color-accent: #4d93ff;
-    --color-accent-hover: #6ba4ff;
-    --color-accent-content: #06101f;
-    --color-accent-soft: #12213a;
+    --color-primary: #fafafa;
+    --color-primary-hover: #e4e4e7;
+    --color-primary-content: #09090b;
+    --color-control: #1f1f23;
+    --color-control-hover: #2a2a30;
 
-    --color-ok: #4ade80;
-    --color-warn: #fbbf24;
-    --color-danger: #fb7185;
+    --color-accent: #4c8dff;
+    --color-accent-hover: #6ba0ff;
+    --color-accent-content: #09090b;
+    --color-accent-soft: #131b2c;
 
-    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
-    --shadow-raised: 0 4px 16px rgb(0 0 0 / 0.45);
-    --shadow-overlay: 0 20px 60px rgb(0 0 0 / 0.6);
+    --color-ok: #3dd68c;
+    --color-warn: #f5b544;
+    --color-danger: #ff8095;
+
+    /* Flat: on near-black a shadow is invisible, and hairlines do the work. */
+    --shadow-card: none;
+    --shadow-raised: 0 8px 24px rgb(0 0 0 / 0.5);
+    --shadow-overlay: 0 24px 64px rgb(0 0 0 / 0.65);
   }
 }
 
@@ -71,48 +93,58 @@
  * because `:root[data-theme]` beats the bare `:root` Tailwind generates.
  */
 :root[data-theme="dark"] {
-  --color-surface: #0b1016;
-  --color-surface-raised: #111823;
-  --color-surface-sunken: #080c11;
-  --color-surface-overlay: #0e141d;
-  --color-border: #1d2836;
-  --color-border-strong: #2f3d4f;
-  --color-content: #e7edf5;
-  --color-content-muted: #93a1b5;
-  --color-content-subtle: #64748b;
-  --color-accent: #4d93ff;
-  --color-accent-hover: #6ba4ff;
-  --color-accent-content: #06101f;
-  --color-accent-soft: #12213a;
-  --color-ok: #4ade80;
-  --color-warn: #fbbf24;
-  --color-danger: #fb7185;
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-raised: 0 4px 16px rgb(0 0 0 / 0.45);
-  --shadow-overlay: 0 20px 60px rgb(0 0 0 / 0.6);
+  --color-surface: #09090b;
+  --color-surface-raised: #111113;
+  --color-surface-sunken: #18181b;
+  --color-surface-overlay: #0c0c0e;
+  --color-border: #222226;
+  --color-border-strong: #303036;
+  --color-content: #fafafa;
+  --color-content-muted: #a1a1aa;
+  --color-content-subtle: #80808a;
+  --color-primary: #fafafa;
+  --color-primary-hover: #e4e4e7;
+  --color-primary-content: #09090b;
+  --color-control: #1f1f23;
+  --color-control-hover: #2a2a30;
+  --color-accent: #4c8dff;
+  --color-accent-hover: #6ba0ff;
+  --color-accent-content: #09090b;
+  --color-accent-soft: #131b2c;
+  --color-ok: #3dd68c;
+  --color-warn: #f5b544;
+  --color-danger: #ff8095;
+  --shadow-card: none;
+  --shadow-raised: 0 8px 24px rgb(0 0 0 / 0.5);
+  --shadow-overlay: 0 24px 64px rgb(0 0 0 / 0.65);
   color-scheme: dark;
 }
 
 :root[data-theme="light"] {
-  --color-surface: #ffffff;
+  --color-surface: #fafafa;
   --color-surface-raised: #ffffff;
-  --color-surface-sunken: #f1f5f9;
-  --color-surface-overlay: #f8fafc;
-  --color-border: #e6eaf0;
-  --color-border-strong: #cbd5e1;
-  --color-content: #0b1220;
-  --color-content-muted: #55637a;
-  --color-content-subtle: #8b97ab;
-  --color-accent: #1d63d8;
-  --color-accent-hover: #1a56bd;
+  --color-surface-sunken: #f4f4f5;
+  --color-surface-overlay: #ffffff;
+  --color-border: #e4e4e7;
+  --color-border-strong: #d4d4d8;
+  --color-content: #09090b;
+  --color-content-muted: #52525b;
+  --color-content-subtle: #71717a;
+  --color-primary: #18181b;
+  --color-primary-hover: #27272a;
+  --color-primary-content: #fafafa;
+  --color-control: #f0f0f2;
+  --color-control-hover: #e4e4e7;
+  --color-accent: #2563eb;
+  --color-accent-hover: #1d4ed8;
   --color-accent-content: #ffffff;
-  --color-accent-soft: #eaf1fd;
+  --color-accent-soft: #eef3ff;
   --color-ok: #15803d;
   --color-warn: #b45309;
   --color-danger: #be123c;
-  --shadow-card: 0 1px 2px rgb(11 18 32 / 0.05), 0 1px 3px rgb(11 18 32 / 0.04);
-  --shadow-raised: 0 4px 12px rgb(11 18 32 / 0.08), 0 1px 3px rgb(11 18 32 / 0.06);
-  --shadow-overlay: 0 16px 48px rgb(11 18 32 / 0.18);
+  --shadow-card: 0 1px 2px rgb(9 9 11 / 0.04);
+  --shadow-raised: 0 4px 12px rgb(9 9 11 / 0.06), 0 1px 3px rgb(9 9 11 / 0.05);
+  --shadow-overlay: 0 16px 48px rgb(9 9 11 / 0.16);
   color-scheme: light;
 }
 
@@ -125,14 +157,15 @@ body {
   color: var(--color-content);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-family: var(--font-sans);
+  font-feature-settings: "cv11", "ss01";
   /* Tabular figures everywhere: sizes, ports and counts sit in columns, and
      proportional digits make them visibly ragged. */
   font-variant-numeric: tabular-nums;
 }
 
 code, pre, .mono {
-  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-feature-settings: "liga" 0;
 }
 

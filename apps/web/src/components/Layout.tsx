@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useMatch } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import AccountMenu from "./AccountMenu.js";
 import ThemeToggle from "./ThemeToggle.js";
@@ -12,33 +12,37 @@ const NAV = [
   { to: "/instance", label: "Instance" },
 ];
 
-const STATUS_COLOR = {
+export const STATUS_COLOR = {
   ok: "bg-ok",
   degraded: "bg-warn",
   down: "bg-danger",
   unknown: "bg-content-subtle",
 } as const;
 
-const STATUS_LABEL = {
-  ok: "All systems normal",
-  degraded: "Degraded — see Health",
-  down: "Something is down — see Health",
-  unknown: "Connecting to the control plane",
+const STATUS_WORD = {
+  ok: "Healthy",
+  degraded: "Degraded",
+  down: "Down",
+  unknown: "Connecting",
 } as const;
 
+export type HealthStatus = keyof typeof STATUS_COLOR;
+
+/** The context every page under this layout can read with useOutletContext. */
+export interface LayoutContext {
+  admin: AdminSummary | null;
+}
+
 /**
- * Health, as a dot rather than a word.
- *
- * It was a dot and the word "ok", which spends a third of the header saying
- * the least interesting thing on the page. The dot carries the state, the
- * tooltip carries the detail, and only a problem gets to use words.
+ * Instance health as a dot and one word. The dot carries the state; a problem
+ * also pulses, so it is noticed from the corner of the eye.
  */
-function HealthPill({ status }: { status: keyof typeof STATUS_COLOR }) {
+export function HealthPill({ status }: { status: HealthStatus }) {
   return (
     <NavLink
       to="/health"
-      title={STATUS_LABEL[status]}
-      className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-content-muted transition-colors hover:bg-surface-sunken hover:text-content"
+      title={`Instance health: ${STATUS_WORD[status].toLowerCase()}`}
+      className="flex h-8 items-center gap-2 rounded-lg px-2.5 text-[13px] text-content-muted transition-colors hover:bg-control hover:text-content"
     >
       <span className="relative flex h-2 w-2" aria-hidden>
         {status !== "ok" ? (
@@ -48,39 +52,51 @@ function HealthPill({ status }: { status: keyof typeof STATUS_COLOR }) {
         ) : null}
         <span className={`relative inline-flex h-2 w-2 rounded-full ${STATUS_COLOR[status]}`} />
       </span>
-      <span className="sr-only">{STATUS_LABEL[status]}</span>
-      {status !== "ok" ? <span className="hidden sm:inline">{status}</span> : null}
+      <span className="hidden sm:inline">{STATUS_WORD[status]}</span>
     </NavLink>
   );
 }
 
-export default function Layout({ admin }: { admin: AdminSummary | null }) {
-  const { data: health } = useQuery({
+export function useHealth() {
+  return useQuery({
     queryKey: ["health"],
     queryFn: api.health,
     refetchInterval: 10_000,
   });
+}
+
+/**
+ * Instance-level chrome: a top bar over a centred page.
+ *
+ * A project's pages opt out of it: they bring their own sidebar, because eight
+ * sections do not fit a tab row, and the sidebar is where the project switcher
+ * lives. Those routes render bare and ProjectShell draws the frame.
+ */
+export default function Layout({ admin }: { admin: AdminSummary | null }) {
+  const inProject = useMatch("/projects/:id/*");
+  const { data: health } = useHealth();
+  const context: LayoutContext = { admin };
+
+  if (inProject) return <Outlet context={context} />;
 
   return (
-    <div className="min-h-screen">
-      {/* Sticky, because the nav is how you get between a project's tabs and
-          the rest of the instance, and long tables put it off screen. */}
-      <header className="sticky top-0 z-40 border-b border-border bg-surface-overlay/85 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center gap-3 px-6 py-2.5">
-          <NavLink to="/projects" className="mr-1 flex items-center" aria-label="justpostgres">
+    <div className="flex min-h-screen flex-col">
+      <header className="sticky top-0 z-40 border-b border-border bg-surface-overlay/90 backdrop-blur-md">
+        <div className="mx-auto flex h-15 max-w-7xl items-center gap-6 px-4 sm:px-8">
+          <NavLink to="/projects" className="flex items-center" aria-label="justpostgres">
             <Wordmark />
           </NavLink>
 
-          <nav className="flex items-center gap-0.5">
+          <nav className="scroll-thin flex min-w-0 items-center gap-1 overflow-x-auto">
             {NAV.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 className={({ isActive }) =>
-                  `rounded-lg px-3 py-1.5 text-sm transition-colors ${
+                  `shrink-0 rounded-lg px-3 py-1.5 text-sm transition-colors ${
                     isActive
-                      ? "bg-accent-soft font-medium text-accent"
-                      : "text-content-muted hover:bg-surface-sunken hover:text-content"
+                      ? "bg-control font-medium text-content"
+                      : "text-content-muted hover:text-content"
                   }`
                 }
               >
@@ -89,7 +105,7 @@ export default function Layout({ admin }: { admin: AdminSummary | null }) {
             ))}
           </nav>
 
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-1.5">
             <HealthPill status={health?.status ?? "unknown"} />
             <ThemeToggle />
             {admin ? <AccountMenu admin={admin} /> : null}
@@ -97,15 +113,13 @@ export default function Layout({ admin }: { admin: AdminSummary | null }) {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-6 py-8">
-        <Outlet />
+      <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-10 sm:px-8">
+        <Outlet context={context} />
       </main>
 
-      <footer className="mx-auto max-w-7xl px-6 pb-8 pt-2">
-        <p className="text-xs text-content-subtle">
-          justpostgres {health?.version ?? ""}
-          {health ? ` · up ${Math.floor(health.uptimeSeconds / 3600)}h` : ""}
-        </p>
+      <footer className="mx-auto flex w-full max-w-7xl gap-4 px-4 pb-8 text-xs text-content-subtle sm:px-8">
+        <span className="mono">justpostgres {health?.version ?? ""}</span>
+        {health ? <span>Up {Math.floor(health.uptimeSeconds / 3600)}h</span> : null}
       </footer>
     </div>
   );
