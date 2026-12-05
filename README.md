@@ -23,6 +23,15 @@ Self-hosted, in one command.
 
 </div>
 
+<br>
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/screenshots/projects-light.png">
+    <img src="docs/assets/screenshots/projects.png" alt="The projects page: three running Postgres projects with their connection strings, and totals for reserved memory and CPU">
+  </picture>
+</p>
+
 ---
 
 Most people reaching for Supabase or Appwrite want one thing: a fresh Postgres they can
@@ -56,6 +65,17 @@ justpostgres is the small version. You run one command on a VPS, and you get:
   deciding.
 
 Open source, self-hosted first. A hosted service will follow, built on exactly this code.
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/screenshots/overview.png" alt="A project's overview: connection string, recovery window and live metrics"><br><sub><b>Overview.</b> The connection string, how far back you can restore, and what the database is doing now.</sub></td>
+    <td width="50%"><img src="docs/assets/screenshots/tables.png" alt="The table editor showing rows of an orders table"><br><sub><b>Table editor.</b> Browse, filter and edit rows, with keyset paging.</sub></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/assets/screenshots/sql.png" alt="The SQL editor with a query and its results"><br><sub><b>SQL editor.</b> Schema-aware completion, query plans, CSV export.</sub></td>
+    <td width="50%"><img src="docs/assets/screenshots/backups.png" alt="The backups page: recovery window, schedule, restore verification and recent runs"><br><sub><b>Backups &amp; recovery.</b> Point-in-time restore, verified by actually restoring.</sub></td>
+  </tr>
+</table>
 
 ## What it is not
 
