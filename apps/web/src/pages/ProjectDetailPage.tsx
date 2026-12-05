@@ -315,7 +315,11 @@ export default function ProjectDetailPage() {
 
   const { project, runtime } = data;
   const busy = project.state === "creating" || project.state === "deleting";
-  const activeJob = jobs?.jobs.find((j) => j.state === "running" || j.state === "queued");
+  // A queued job counts only once it is due: the next scheduled backup sits in
+  // the queue a day ahead, and is not something happening now.
+  const activeJob = jobs?.jobs.find(
+    (j) => j.state === "running" || (j.state === "queued" && j.runAt <= Date.now()),
+  );
 
   return (
     <>

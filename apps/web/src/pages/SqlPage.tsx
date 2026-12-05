@@ -161,7 +161,8 @@ export default function SqlPage() {
     return [
       sql({ dialect: PostgreSQL, schema: tables, upperCaseKeywords: false }),
       EditorView.lineWrapping,
-      EDITOR_SURFACE,
+      // Above the bundled dark theme, which otherwise wins and paints its blue-grey.
+      Prec.highest(EDITOR_SURFACE),
       // High precedence so Cmd/Ctrl-Enter beats CodeMirror's own bindings.
       Prec.highest(
         keymap.of([
