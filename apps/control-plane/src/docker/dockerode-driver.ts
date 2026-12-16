@@ -159,9 +159,14 @@ export class DockerodeDriver implements DockerDriver {
     }
   }
 
-  async removeContainer(id: string, opts: { force?: boolean } = {}): Promise<void> {
+  async removeContainer(
+    id: string,
+    opts: { force?: boolean; anonymousVolumes?: boolean } = {},
+  ): Promise<void> {
     try {
-      await this.docker.getContainer(id).remove({ force: opts.force ?? false, v: false });
+      await this.docker
+        .getContainer(id)
+        .remove({ force: opts.force ?? false, v: opts.anonymousVolumes ?? false });
     } catch (err) {
       if ((err as { statusCode?: number }).statusCode !== 404) throw err;
     }
@@ -257,7 +262,9 @@ export class DockerodeDriver implements DockerDriver {
       const raw = await container.logs({ stdout: true, stderr: true, tail: 400 });
       return { exitCode: (waited as { StatusCode: number }).StatusCode, logs: stripDockerLogHeaders(raw) };
     } finally {
-      await this.removeContainer(id, { force: true });
+      // The Postgres image declares a VOLUME, so each of these containers gets an
+      // anonymous volume. Left behind, the disk probe alone adds 1,440 a day.
+      await this.removeContainer(id, { force: true, anonymousVolumes: true });
     }
   }
 
