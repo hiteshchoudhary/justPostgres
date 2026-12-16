@@ -100,7 +100,11 @@ export interface DockerDriver {
   createContainer(spec: ContainerSpec): Promise<string>;
   startContainer(id: string): Promise<void>;
   stopContainer(id: string, timeoutSeconds?: number): Promise<void>;
-  removeContainer(id: string, opts?: { force?: boolean }): Promise<void>;
+  /**
+   * `anonymousVolumes` also removes the unnamed volumes Docker created for the
+   * image's VOLUME paths. Named volumes are never removed this way.
+   */
+  removeContainer(id: string, opts?: { force?: boolean; anonymousVolumes?: boolean }): Promise<void>;
   inspectContainer(id: string): Promise<ContainerInfo | null>;
   listContainers(labelFilter?: Record<string, string>): Promise<ContainerInfo[]>;
 
