@@ -215,6 +215,17 @@ export class ObjectStorageService {
       return { ok: false, detail: "Object storage is not configured.", at: Date.now() };
     }
 
+    // The probe runs in the default Postgres image, which is not necessarily on
+    // this host: one whose projects all run another major only has that one.
+    // Without this, Docker's "No such image" (an HTTP 404 from the Docker API)
+    // came back as the test's result and read as a missing bucket.
+    const imageProblem = await this.ensureProbeImage();
+    if (imageProblem) {
+      const result: StorageTestResult = { ok: false, detail: imageProblem, at: Date.now() };
+      this.logger.warn({ detail: result.detail }, "object storage test failed");
+      return result;
+    }
+
     const s3 = spec.s3;
     const env: Record<string, string> = {
       PGBACKREST_REPO1_TYPE: "s3",
@@ -273,6 +284,22 @@ export class ObjectStorageService {
 
     if (!result.ok) this.logger.warn({ detail: result.detail }, "object storage test failed");
     return result;
+  }
+
+  /** Pull the probe image if it is missing. Returns what went wrong, or null. */
+  private async ensureProbeImage(): Promise<string | null> {
+    try {
+      if (await this.docker.imageExists(this.probeImage)) return null;
+      this.logger.info({ image: this.probeImage }, "pulling image for the object storage test");
+      await this.docker.pullImage(this.probeImage);
+      return null;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      return (
+        `The connection test runs pgBackRest from ${this.probeImage}, which is not on this host ` +
+        `and could not be pulled (${message}). Nothing was sent to the bucket yet.`
+      );
+    }
   }
 }
 
@@ -363,28 +390,55 @@ function portFromUrl(endpoint: string): number | null {
  * The raw errors are accurate and useless: "unable to open" for a bad bucket
  * name reads identically to a network problem, and a wrong region produces a
  * signature error that mentions neither the region nor the signature.
+ *
+ * Only pgBackRest's ERROR line and the response body are matched, never the
+ * request and response headers it prints alongside them. Header values are
+ * hashes, ray ids and dates, and matching them for things like "404" or
+ * "signature" mislabelled errors. The HTTP status is read from the ERROR line:
+ * a HEAD request has no body, so for one the status is all there is, and R2
+ * answers a key pair it does not accept with a bare 401.
  */
-function explain(logs: string, s3: { bucket: string; region: string; endpoint?: string }): string {
-  const text = logs.slice(-1500);
-  const tail = text.split("\n").filter(Boolean).slice(-3).join(" / ");
+export function explain(
+  logs: string,
+  s3: { bucket: string; region: string; endpoint?: string },
+): string {
+  const lines = logs.split("\n");
+  const errorIndex = lines.findIndex((line) => /ERROR: \[\d+\]:/.test(line));
+  const errorLine = errorIndex >= 0 ? lines[errorIndex]!.replace(/^.*?ERROR: /, "").trim() : "";
+  const bodyStart = lines.findIndex((line) => /\*\*\* Response Content \*\*\*/.test(line));
+  const body = bodyStart >= 0 ? lines.slice(bodyStart + 1).join("\n") : "";
+  const status = Number(/HTTP request failed with (\d{3})/.exec(errorLine)?.[1] ?? 0);
+  const text = `${errorLine}\n${body}`;
+  const where = s3.endpoint ?? "the endpoint";
+  const r2 = s3.endpoint?.endsWith(".r2.cloudflarestorage.com") ?? false;
 
-  if (/SignatureDoesNotMatch|signature/i.test(text)) {
+  if (/SignatureDoesNotMatch/.test(text) || (status === 403 && /signature/i.test(text))) {
     return `The endpoint rejected the request signature. The secret key is wrong, or the region is — SigV4 signs with the region, so "${s3.region}" has to be what the provider expects (R2 wants "auto").`;
   }
-  if (/InvalidAccessKeyId|access key/i.test(text)) {
+  if (/InvalidAccessKeyId/.test(text)) {
     return "The endpoint does not recognise that access key id.";
   }
-  if (/AccessDenied|403/i.test(text)) {
+  if (status === 401) {
+    return (
+      `${where} did not accept these credentials. The access key id and the secret have to come ` +
+      `from the same token` +
+      (r2 ? ", and the token has to belong to the Cloudflare account in the endpoint." : ".")
+    );
+  }
+  if (/AccessDenied/.test(text) || status === 403) {
     return `The credentials were accepted but are not allowed to read ${s3.bucket}. The token needs object read and write on this bucket.`;
   }
-  if (/NoSuchBucket|404/i.test(text)) {
-    return `No bucket named ${s3.bucket} at that endpoint. Check the name, and that the token belongs to the same account.`;
+  if (/NoSuchBucket/.test(text) || status === 404) {
+    return (
+      `No bucket named ${s3.bucket} at ${where}. Check the name, and that the token belongs to the same account.` +
+      (r2 ? " A bucket created with a jurisdiction (EU, FedRAMP) has its own endpoint." : "")
+    );
   }
   if (/unable to resolve|Name or service not known|getaddrinfo/i.test(text)) {
-    return `Could not resolve ${s3.endpoint ?? "the endpoint"}. Give a hostname without the https:// prefix.`;
+    return `Could not resolve ${where}. Give a hostname without the https:// prefix.`;
   }
   if (/timeout|timed out|Connection refused/i.test(text)) {
-    return `Could not reach ${s3.endpoint ?? "the endpoint"}. Check the host, the port, and that this machine is allowed out.`;
+    return `Could not reach ${where}. Check the host, the port, and that this machine is allowed out.`;
   }
   // Checked before the general TLS case: this specific error means the port
   // answered but did not speak TLS at all, which is a different mistake from a
@@ -400,5 +454,6 @@ function explain(logs: string, s3: { bucket: string; region: string; endpoint?: 
   if (/certificate|SSL|TLS/i.test(text)) {
     return "The TLS certificate was rejected. For a self-hosted endpoint with a private certificate, turn off certificate verification.";
   }
-  return `pgBackRest could not use this repository: ${tail}`;
+  const tail = logs.slice(-1500).split("\n").filter(Boolean).slice(-3).join(" / ");
+  return `pgBackRest could not use this repository: ${errorLine || tail}`;
 }

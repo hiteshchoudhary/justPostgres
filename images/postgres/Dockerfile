@@ -25,6 +25,7 @@ RUN set -eux; \
     apt-get update; \
     apt-get install -y --no-install-recommends \
         pgbackrest \
+        ca-certificates \
         postgresql-${PG_MAJOR}-pgvector \
         postgresql-${PG_MAJOR}-cron \
         postgresql-${PG_MAJOR}-postgis-3 \
@@ -32,6 +33,11 @@ RUN set -eux; \
         btrfs-progs \
     ; \
     rm -rf /var/lib/apt/lists/*
+
+# ca-certificates is what pgBackRest verifies S3 endpoints against. Neither
+# pgbackrest nor libssl3 depends on it, so it was missing, and every S3, R2 or
+# S3-compatible repository failed with "unable to get local issuer certificate"
+# unless verification was turned off.
 
 # btrfs-progs is here so this same image can double as the privileged helper
 # that snapshots a project's data directory for a copy-on-write branch (M5).
